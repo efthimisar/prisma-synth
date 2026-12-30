@@ -95,7 +95,7 @@ public:
     void noteOn (int note, float vel)
     {
         if (seq.rec) seq.key (note, vel);
-        else if (seq.play) { seq.transpose = note - 60; return; }
+        else if (seq.play && ! held) { seq.transpose = note - 60; return; }
         keyDown (note, vel);
     }
     void noteOff (int note)
@@ -327,9 +327,20 @@ private:
             silence();
             if (seq.play) { allOff(); freeBeat = 0; stepIndex = hostPlays ? (long long) std::floor (song / stepBeats) : none; hostWas = hostPlays; seq.transpose = 0; }
             seq.position = -1;
+            held = false;
         }
-        if (! seq.play || seq.count == 0) return;
-        if (hostPlays != hostWas) { hostWas = hostPlays; if (! hostPlays) freeBeat = 0; stepIndex = none; }
+        if (! seq.play) return;
+        if (hostPlays != hostWas)
+        {
+            // Stop στον host: σιωπή. Play: συνεχίζει στη φάση του τραγουδιού, και στη μέση ενός βήματος περιμένει το επόμενο.
+            // Το δικό του ρολόι τρέχει μόνο αν το PLAY πατήθηκε με σταματημένο host.
+            hostWas = hostPlays; held = ! hostPlays;
+            silence();
+            const double p = song / stepBeats;
+            stepIndex = hostPlays && p - std::floor (p + 1e-9) > 0.2 ? (long long) std::floor (p) : none;
+            seq.position = -1;
+        }
+        if (held || seq.count == 0) return;
         const double at = hostPlays ? song : freeBeat;
         const double pos = at / stepBeats;
         const long long idx = (long long) std::floor (pos + 1e-9);
@@ -348,6 +359,6 @@ private:
         }
         freeBeat += n * beat;
     }
-    bool hostWas = false;
+    bool hostWas = false, held = false;   // held: ο host σταμάτησε, το PLAY μένει αναμμένο και περιμένει
 };
 } // namespace prisma

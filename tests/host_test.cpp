@@ -236,6 +236,16 @@ int main (int argc, char** argv)
             Head h; h.playing = true; h.ppq = 3.9; Rig s; s.p->setPlayHead (&h); s.p->setStateInformation (state.getData(), (int) state.getSize()); s.set (Play, 1); s.set (Attack, 0);
             std::set<int> at; for (int i = 0; i < 400; ++i) { s.run (256.0 / 48000 + 1e-9); h.ppq += 256 * 2.0 / 48000; at.insert (s.p->stepNow); }
             CHECK (at.count (0) && at.count (4), "ακολουθεί το ρολόι του host");
+            // Stop και Play του host. Η θέση συνεχίζει να προχωρά και στο Stop, όπως στο Flow.
+            auto go = [&] (double sec, Ev ev = {}) { std::vector<float> out; for (int i = 0; i < (int) (sec * 48000 / 256); ++i) { std::vector<float> right; auto x = s.run (256.0 / 48000 + 1e-9, i == 0 ? ev : Ev {}, false, &right); for (size_t k = 0; k < x.size(); ++k) out.push_back (std::abs (x[k]) + std::abs (right[k])); h.ppq += 256 * 2.0 / 48000; } return out; };
+            s.set (Release, 0); go (0.3);
+            h.playing = false; go (0.5); CHECK (peak (go (2)) < 1e-4 && s.get (Play) > 0.5f && s.p->stepNow == -1, "Stop του host: σιωπή, το PLAY μένει αναμμένο");
+            CHECK (peak (go (0.4, { on (72) })) > 0.02f, "στο Stop τα πλήκτρα παίζουν κανονικά"); go (0.5, { off (72, 0) }); CHECK (peak (go (0.3)) < 1e-4, "και σταματούν");
+            h.playing = true; go (0.3); bool phase = true; for (int i = 0; i < 500; ++i) { const double before = h.ppq; go (0.0054); const double p = before / 0.5; if (p - std::floor (p) < 0.9 && p - std::floor (p) > 0.1) phase = phase && s.p->stepNow == (int) std::floor (p) % 5; }
+            CHECK (phase, "Play του host: συνεχίζει στη σωστή φάση");
+            h.playing = false; go (0.3); s.set (Play, 0); go (0.1); s.set (Play, 1); CHECK (peak (go (1)) > 0.02f && s.p->stepNow >= 0, "PLAY με σταματημένο host: δικό του ρολόι");
+            h.playing = true; go (0.5); h.playing = false; go (0.5); CHECK (peak (go (1)) < 1e-4, "και μετά ακολουθεί ξανά το Stop");
+            h.playing = true; s.set (Rec, 1); go (0.1); go (0.1, { on (50), off (50, 100) }); h.playing = false; go (0.1); go (0.1, { on (52), off (52, 100) }); CHECK (s.get (Rec) > 0.5f && s.p->stepsShown == 2, "το REC δεν διακόπτεται από το Stop");
             s.p->setPlayHead (nullptr);
         }
         {   // project
