@@ -1,0 +1,56 @@
+name: Build (macOS, Apple Silicon)
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['tools/update.sh', '.github/workflows/updater.yml', 'README.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DPRISMA_TESTS=ON
+      - name: Build
+        run: cmake --build build --config Release -j 3
+      - name: Tests
+        env:
+          PRISMA_HOME: ${{ runner.temp }}/prisma-home
+        run: |
+          ./build/engine_test
+          ./build/prisma_test_artefacts/Release/prisma_test "$RUNNER_TEMP/test"
+      - name: Package
+        run: |
+          mkdir out
+          cp -R "build/PrismaSynth_artefacts/Release/VST3/Prisma Synth.vst3" out/
+          test -f "out/Prisma Synth.vst3/Contents/Resources/S88/s88.json"
+          codesign --verify --deep --strict "out/Prisma Synth.vst3"
+          cp LICENSE README.md out/
+          cd out && zip -qry ../Prisma-Synth-mac.zip .
+      - name: pluginval
+        run: |
+          curl -sSLo pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.3/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate "$PWD/out/Prisma Synth.vst3"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prisma-Synth-mac
+          path: Prisma-Synth-mac.zip
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" --target "$GITHUB_SHA" Prisma-Synth-mac.zip \
+            --title "Prisma Synth build ${{ github.run_number }}" \
+            --notes "VST3, Apple Silicon. Commit ${{ github.sha }}"
+      - name: Keep only the latest 3 releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | tail -n +4 | while read -r tag; do
+            gh release delete "$tag" --yes --cleanup-tag
+          done

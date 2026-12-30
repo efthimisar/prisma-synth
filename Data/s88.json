@@ -1,0 +1,7 @@
+{ "format": 1, "match": "name", "valueY": 208, "noText": ["REST"],
+  "pages": [
+    { "name": "WAVES", "left": "bg_waves.png", "right": "bg_movement.png", "params": ["SAW", "PULSE", "SUB", "WAVE", "OCTAVE", "WIDTH", "MOTION", "STEREO"] },
+    { "name": "FILTER", "left": "bg_filter.png", "right": "bg_moves.png", "params": ["LOW CUT", "CUTOFF", "RESO", "DRIVE", "TOUCH", "ENVELOPE", "LFO", "KEYS"] },
+    { "name": "ENVELOPE", "left": "bg_envelope.png", "right": "bg_lfo.png", "params": ["ATTACK", "DECAY", "SUSTAIN", "RELEASE", "DELAY", "SPEED", "SHAPE", "VIBRATO"] },
+    { "name": "SEQUENCER", "left": "bg_sequencer.png", "right": "bg_wave.png", "params": ["REC", "REST", "RATE", "PLAY", "SELECT", "WAVE"] }
+  ] }
